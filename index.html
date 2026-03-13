@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clagway | Universal AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+        /* Markdown Styles */
+        .prose pre { background-color: #1f2937; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-top: 0.5rem; margin-bottom: 0.5rem;}
+        .prose code { background-color: #374151; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-family: monospace; font-size: 0.875em; }
+        .prose p { margin-bottom: 0.75rem; }
+        .prose ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.75rem; }
+        .prose ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 0.75rem; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen flex overflow-hidden font-sans selection:bg-blue-500 selection:text-white">
+
+    <aside class="w-64 bg-gray-950 flex flex-col transition-all duration-300 border-r border-gray-800">
+        <div class="p-4 flex items-center gap-3 border-b border-gray-800">
+            <i class="ph-fill ph-planet text-2xl text-blue-500"></i>
+            <h1 class="text-xl font-bold tracking-wide">Clagway</h1>
+        </div>
+        
+        <div class="p-3">
+            <button id="newChatBtn" class="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors">
+                <i class="ph ph-plus text-lg"></i> New Chat
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-2" id="chatHistoryList">
+            </div>
+
+        <div class="p-4 border-t border-gray-800">
+            <button id="settingsBtn" class="flex items-center gap-2 text-gray-400 hover:text-white transition-colors w-full">
+                <i class="ph ph-gear text-xl"></i> Settings
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col relative h-full">
+        <header class="h-14 border-b border-gray-800 flex items-center justify-between px-6 bg-gray-900/80 backdrop-blur-sm z-10">
+            <div class="flex items-center gap-2 text-sm font-medium text-gray-300">
+                <span id="currentModelDisplay" class="bg-gray-800 px-3 py-1 rounded-full border border-gray-700">Loading Model...</span>
+            </div>
+        </header>
+
+        <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 pb-32 flex flex-col gap-6">
+            <div id="welcomeScreen" class="flex flex-col items-center justify-center h-full text-center space-y-4 opacity-50">
+                <i class="ph-fill ph-planet text-6xl text-gray-700"></i>
+                <h2 class="text-2xl font-bold text-gray-500">How can Clagway help you today?</h2>
+            </div>
+        </div>
+
+        <div class="absolute bottom-0 w-full bg-gradient-to-t from-gray-900 via-gray-900 to-transparent pt-10 pb-6 px-4 md:px-12">
+            <div class="max-w-4xl mx-auto relative bg-gray-800 rounded-xl border border-gray-700 focus-within:border-blue-500 transition-colors shadow-lg flex items-end">
+                <textarea id="messageInput" rows="1" class="w-full bg-transparent text-white p-4 max-h-48 outline-none resize-none overflow-y-auto rounded-xl" placeholder="Message Clagway..."></textarea>
+                <button id="sendBtn" class="p-3 m-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors disabled:opacity-50">
+                    <i class="ph-fill ph-paper-plane-right text-xl"></i>
+                </button>
+            </div>
+            <p class="text-center text-xs text-gray-500 mt-3">Clagway aggregates top-tier AI models. AI can make mistakes.</p>
+        </div>
+    </main>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center z-50">
+        <div class="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-md shadow-2xl overflow-hidden transform transition-all">
+            <div class="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950">
+                <h3 class="text-lg font-bold">Clagway Settings</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">OpenRouter API Key</label>
+                    <input type="password" id="apiKeyInput" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-blue-500" placeholder="sk-or-v1-...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Active AI Model</label>
+                    <select id="modelSelect" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-blue-500">
+                        <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (Code & Scripts)</option>
+                        <option value="openai/gpt-4o">ChatGPT-4o (Deep Search & Story)</option>
+                        <option value="google/gemini-1.5-pro">Gemini 1.5 Pro (High Level Ideas)</option>
+                        <option value="x-ai/grok-2">Grok 2 (YouTube Titles & Engagement)</option>
+                        <option value="custom">Custom Model ID...</option>
+                    </select>
+                </div>
+                <div id="customModelContainer" class="hidden">
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Custom OpenRouter Model ID</label>
+                    <input type="text" id="customModelInput" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-blue-500" placeholder="e.g., meta-llama/llama-3-70b-instruct">
+                </div>
+            </div>
+            <div class="p-4 border-t border-gray-800 bg-gray-950 flex justify-end gap-3">
+                <button id="saveSettingsBtn" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-5 rounded-lg transition-colors font-medium">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let config = {
+            apiKey: localStorage.getItem('clagway_api_key') || '',
+            model: localStorage.getItem('clagway_model') || 'anthropic/claude-3.5-sonnet'
+        };
+        let chats = JSON.parse(localStorage.getItem('clagway_chats')) || [];
+        let currentChatId = null;
+
+        // --- DOM Elements ---
+        const els = {
+            chatContainer: document.getElementById('chatContainer'),
+            welcomeScreen: document.getElementById('welcomeScreen'),
+            messageInput: document.getElementById('messageInput'),
+            sendBtn: document.getElementById('sendBtn'),
+            chatHistoryList: document.getElementById('chatHistoryList'),
+            newChatBtn: document.getElementById('newChatBtn'),
+            settingsBtn: document.getElementById('settingsBtn'),
+            settingsModal: document.getElementById('settingsModal'),
+            closeModalBtn: document.getElementById('closeModalBtn'),
+            saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+            apiKeyInput: document.getElementById('apiKeyInput'),
+            modelSelect: document.getElementById('modelSelect'),
+            customModelContainer: document.getElementById('customModelContainer'),
+            customModelInput: document.getElementById('customModelInput'),
+            currentModelDisplay: document.getElementById('currentModelDisplay')
+        };
+
+        // --- Initialization ---
+        function init() {
+            updateModelDisplay();
+            renderSidebar();
+            if (chats.length > 0) {
+                loadChat(chats[0].id);
+            } else {
+                startNewChat();
+            }
+            if (!config.apiKey) openSettings();
+        }
+
+        // --- Chat Logic ---
+        function startNewChat() {
+            currentChatId = Date.now().toString();
+            chats.unshift({ id: currentChatId, title: "New Chat", messages: [] });
+            saveChats();
+            renderSidebar();
+            renderChat();
+        }
+
+        function loadChat(id) {
+            currentChatId = id;
+            renderChat();
+            renderSidebar();
+        }
+
+        function saveChats() {
+            localStorage.setItem('clagway_chats', JSON.stringify(chats));
+        }
+
+        function getCurrentChat() {
+            return chats.find(c => c.id === currentChatId);
+        }
+
+        // --- UI Rendering ---
+        function renderSidebar() {
+            els.chatHistoryList.innerHTML = chats.map(chat => `
+                <button onclick="loadChat('${chat.id}')" class="w-full text-left truncate px-3 py-2 rounded-lg text-sm transition-colors ${chat.id === currentChatId ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white'}">
+                    <i class="ph ph-chat-teardrop mr-2"></i>${escapeHTML(chat.title)}
+                </button>
+            `).join('');
+        }
+
+        function renderChat() {
+            const chat = getCurrentChat();
+            els.chatContainer.innerHTML = '';
+            
+            if (chat.messages.length === 0) {
+                els.chatContainer.appendChild(els.welcomeScreen);
+                els.welcomeScreen.classList.remove('hidden');
+            } else {
+                chat.messages.forEach(msg => appendMessageUI(msg.role, msg.content));
+            }
+            scrollToBottom();
+        }
+
+        function appendMessageUI(role, content) {
+            if(els.welcomeScreen) els.welcomeScreen.classList.add('hidden');
+            
+            const div = document.createElement('div');
+            div.className = `flex w-full ${role === 'user' ? 'justify-end' : 'justify-start'} max-w-4xl mx-auto`;
+            
+            const innerDiv = document.createElement('div');
+            innerDiv.className = `max-w-[85%] rounded-2xl px-5 py-4 ${role === 'user' ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-800 text-gray-100 rounded-bl-none prose prose-invert'}`;
+            
+            if (role === 'user') {
+                innerDiv.textContent = content; // Plain text for user
+            } else {
+                // Parse markdown and sanitize for AI responses
+                innerDiv.innerHTML = DOMPurify.sanitize(marked.parse(content));
+            }
+
+            div.appendChild(innerDiv);
+            els.chatContainer.appendChild(div);
+            scrollToBottom();
+        }
+
+        function appendLoadingIndicator() {
+            const div = document.createElement('div');
+            div.id = 'loadingIndicator';
+            div.className = `flex w-full justify-start max-w-4xl mx-auto`;
+            div.innerHTML = `<div class="bg-gray-800 rounded-2xl rounded-bl-none px-5 py-4 flex items-center gap-2">
+                                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
+                                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                             </div>`;
+            els.chatContainer.appendChild(div);
+            scrollToBottom();
+        }
+
+        function removeLoadingIndicator() {
+            const loading = document.getElementById('loadingIndicator');
+            if (loading) loading.remove();
+        }
+
+        function scrollToBottom() {
+            els.chatContainer.scrollTop = els.chatContainer.scrollHeight;
+        }
+
+        // --- API Integration (OpenRouter) ---
+        async function handleSend() {
+            const text = els.messageInput.value.trim();
+            if (!text) return;
+            if (!config.apiKey) return alert("Please set your OpenRouter API key in settings.");
+
+            // Update UI
+            els.messageInput.value = '';
+            els.messageInput.style.height = 'auto';
+            const chat = getCurrentChat();
+            
+            // Generate title if it's the first message
+            if (chat.messages.length === 0) {
+                chat.title = text.substring(0, 30) + (text.length > 30 ? '...' : '');
+                renderSidebar();
+            }
+
+            // Save user message
+            chat.messages.push({ role: 'user', content: text });
+            appendMessageUI('user', text);
+            saveChats();
+
+            appendLoadingIndicator();
+            els.sendBtn.disabled = true;
+
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${config.apiKey}`,
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": window.location.href, // Required by OpenRouter
+                        "X-Title": "Clagway Universal AI"     // Required by OpenRouter
+                    },
+                    body: JSON.stringify({
+                        model: config.model,
+                        messages: chat.messages
+                    })
+                });
+
+                const data = await response.json();
+                removeLoadingIndicator();
+
+                if (data.error) throw new Error(data.error.message);
+
+                const aiContent = data.choices[0].message.content;
+                chat.messages.push({ role: 'assistant', content: aiContent });
+                appendMessageUI('assistant', aiContent);
+                saveChats();
+
+            } catch (error) {
+                removeLoadingIndicator();
+                appendMessageUI('assistant', `**Error:** ${error.message}`);
+                console.error(error);
+            } finally {
+                els.sendBtn.disabled = false;
+            }
+        }
+
+        // --- Settings & Utils ---
+        function openSettings() {
+            els.apiKeyInput.value = config.apiKey;
+            
+            // Check if current model is in select, otherwise show custom
+            let modelExists = Array.from(els.modelSelect.options).some(opt => opt.value === config.model);
+            if (modelExists) {
+                els.modelSelect.value = config.model;
+                els.customModelContainer.classList.add('hidden');
+            } else {
+                els.modelSelect.value = 'custom';
+                els.customModelInput.value = config.model;
+                els.customModelContainer.classList.remove('hidden');
+            }
+            
+            els.settingsModal.classList.remove('hidden');
+        }
+
+        function saveSettings() {
+            const newKey = els.apiKeyInput.value.trim();
+            const selectedModel = els.modelSelect.value;
+            const customModel = els.customModelInput.value.trim();
+
+            const finalModel = selectedModel === 'custom' ? customModel : selectedModel;
+
+            if (!newKey) return alert("API Key is required");
+            if (!finalModel) return alert("Model is required");
+
+            config.apiKey = newKey;
+            config.model = finalModel;
+
+            localStorage.setItem('clagway_api_key', config.apiKey);
+            localStorage.setItem('clagway_model', config.model);
+
+            updateModelDisplay();
+            els.settingsModal.classList.add('hidden');
+        }
+
+        function updateModelDisplay() {
+            const prettyNames = {
+                'anthropic/claude-3.5-sonnet': 'Claude 3.5 Sonnet',
+                'openai/gpt-4o': 'ChatGPT-4o',
+                'google/gemini-1.5-pro': 'Gemini 1.5 Pro',
+                'x-ai/grok-2': 'Grok 2'
+            };
+            els.currentModelDisplay.innerHTML = `<i class="ph-fill ph-cpu mr-1"></i> ${prettyNames[config.model] || config.model}`;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // --- Event Listeners ---
+        els.sendBtn.addEventListener('click', handleSend);
+        els.messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+            }
+        });
+        
+        // Auto-resize textarea
+        els.messageInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        els.newChatBtn.addEventListener('click', startNewChat);
+        els.settingsBtn.addEventListener('click', openSettings);
+        els.closeModalBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+        els.saveSettingsBtn.addEventListener('click', saveSettings);
+        
+        els.modelSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'custom') {
+                els.customModelContainer.classList.remove('hidden');
+            } else {
+                els.customModelContainer.classList.add('hidden');
+            }
+        });
+
+        // Start App
+        init();
+    </script>
+</body>
+</html>
